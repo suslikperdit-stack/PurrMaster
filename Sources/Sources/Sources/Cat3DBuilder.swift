@@ -121,7 +121,111 @@ enum Cat2DBuilder {
         
         let bIn = SKAction.scaleY(to: 1.03, duration: 1.2)
         let bOut = SKAction.scaleY(to: 1.0, duration: 1.2)
+                let headNode = SKNode()
         torso.run(SKAction.repeatForever(SKAction.sequence([bIn, bOut])))
+
+        let baseHeadPos: CGPoint
+        switch pose {
+        case .sitting:
+            baseHeadPos = CGPoint(x: 0, y: 54)
+        case .lying:
+            baseHeadPos = CGPoint(x: -48, y: 14)
+        case .sleeping:
+            baseHeadPos = CGPoint(x: -18, y: -38)
+            headNode.zRotation = 0.22
+        case .stretching:
+            baseHeadPos = CGPoint(x: -64, y: -24)
+            headNode.zRotation = 0.14
+        }
+        headNode.position = baseHeadPos
+        root.addChild(headNode)
+        
+        let earScale: CGFloat = breed.bigEars ? 1.28 : 1.0
+        for side in [-1.0, 1.0] {
+            let ear = makeEar(outer: breed.accent, folded: breed.foldedEars, scale: earScale)
+            ear.position = CGPoint(x: CGFloat(side * 45), y: 50)
+            ear.zRotation = CGFloat(-side * 0.34)
+            headNode.addChild(ear)
+        }
+        
+        let headW: CGFloat = breed.fluffy ? 162 : 146
+        let headH: CGFloat = breed.fluffy ? 136 : 126
+        let skull = SKShapeNode(ellipseOf: CGSize(width: headW, height: headH))
+        skull.fillColor = breed.fur
+        skull.strokeColor = breed.accent.withAlphaComponent(0.45)
+        skull.lineWidth = 3
+        headNode.addChild(skull)
+        
+        if breed.name.contains("Сиамская") || breed.name.contains("Тайская") || breed.name.contains("маскарадная") {
+            let mask = SKShapeNode(ellipseOf: CGSize(width: 92, height: 70))
+            mask.fillColor = breed.accent.withAlphaComponent(0.75)
+            mask.strokeColor = .clear
+            mask.position = CGPoint(x: 0, y: -12)
+            headNode.addChild(mask)
+        } else if breed.name.contains("Рыжик") || breed.name.contains("полосатый") || breed.name.contains("Бенгальская") || breed.name.contains("Тойгер") {
+            for i in -1...1 {
+                let stripe = SKShapeNode(rectOf: CGSize(width: 6, height: 18), cornerRadius: 3)
+                stripe.fillColor = breed.accent.withAlphaComponent(0.75)
+                stripe.strokeColor = .clear
+                stripe.position = CGPoint(x: CGFloat(i * 15), y: 44)
+                headNode.addChild(stripe)
+            }
+        }
+        
+        let leftEye = makeEye(irisColor: breed.eyes, furColor: breed.fur, closed: pose == .sleeping)
+        leftEye.container.position = CGPoint(x: -30, y: 8)
+        headNode.addChild(leftEye.container)
+        
+        let rightEye = makeEye(irisColor: breed.eyes, furColor: breed.fur, closed: pose == .sleeping)
+        rightEye.container.position = CGPoint(x: 30, y: 8)
+        headNode.addChild(rightEye.container)
+        
+        for side in [-1.0, 1.0] {
+            let cheek = SKShapeNode(circleOfRadius: 13)
+            cheek.fillColor = UIColor.white.withAlphaComponent(0.5)
+            cheek.strokeColor = .clear
+            cheek.position = CGPoint(x: CGFloat(side * 12), y: -19)
+            headNode.addChild(cheek)
+            
+            for row in [-1, 0, 1] {
+                let wPath = CGMutablePath()
+                wPath.move(to: CGPoint(x: CGFloat(side * 20), y: CGFloat(-15 + row * 5)))
+                wPath.addLine(to: CGPoint(x: CGFloat(side * 66), y: CGFloat(-10 + row * 9)))
+                let whisker = SKShapeNode(path: wPath)
+                whisker.strokeColor = UIColor.white.withAlphaComponent(0.85)
+                whisker.lineWidth = 2.0
+                whisker.lineCap = .round
+                headNode.addChild(whisker)
+            }
+        }
+        
+        let nose = SKShapeNode(ellipseOf: CGSize(width: 14, height: 10))
+        nose.fillColor = UIColor(red: 0.96, green: 0.50, blue: 0.56, alpha: 1.0)
+        nose.strokeColor = .clear
+        nose.position = CGPoint(x: 0, y: -9)
+        headNode.addChild(nose)
+        
+        let mouthPath = CGMutablePath()
+        mouthPath.move(to: CGPoint(x: -10, y: -22))
+        mouthPath.addQuadCurve(to: CGPoint(x: 0, y: -18), control: CGPoint(x: -5, y: -28))
+        mouthPath.addQuadCurve(to: CGPoint(x: 10, y: -22), control: CGPoint(x: 5, y: -28))
+        let mouth = SKShapeNode(path: mouthPath)
+        mouth.strokeColor = breed.accent
+        mouth.lineWidth = 2.2
+        mouth.lineCap = .round
+        headNode.addChild(mouth)
+        
+        return Cat2DNodes(
+            root: root, body: bodyNode, head: headNode, tail: tail,
+            leftPupil: leftEye.pupil, rightPupil: rightEye.pupil,
+            leftEyelid: leftEye.lid, rightEyelid: rightEye.lid,
+            leftPaw: leftPaw, rightPaw: rightPaw,
+            baseHeadPos: baseHeadPos
+        )
+    }
+
+
+     
     private static func makeTorso(for pose: CatPose, breed: CatBreed) -> SKShapeNode {
         let path = CGMutablePath()
         let w: CGFloat = breed.fluffy ? 82 : 70
