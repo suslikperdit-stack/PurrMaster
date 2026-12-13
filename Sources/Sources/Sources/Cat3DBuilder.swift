@@ -1,191 +1,276 @@
-import SceneKit
+import SpriteKit
 import UIKit
 
-struct CatNodes {
-    let body: SCNNode
-    let head: SCNNode
-    let tail: SCNNode
-    let leftEyelid: SCNNode
-    let rightEyelid: SCNNode
-    let leftPaw: SCNNode
-    let rightPaw: SCNNode
+struct Cat2DNodes {
+    let root: SKNode
+    let body: SKNode
+    let head: SKNode
+    let tail: SKShapeNode
+    let leftPupil: SKShapeNode
+    let rightPupil: SKShapeNode
+    let leftEyelid: SKShapeNode
+    let rightEyelid: SKShapeNode
+    let leftPaw: SKNode
+    let rightPaw: SKNode
+    let mouth: SKShapeNode
 }
 
-enum Cat3DBuilder {
-    static func build(breed: CatBreed, pose: CatPose, into root: SCNNode) -> CatNodes {
-        root.childNodes.forEach { $0.removeFromParentNode() }
+enum Cat2DBuilder {
+    static func build(breed: CatBreed, pose: CatPose) -> Cat2DNodes {
+        let root = SKNode()
         
-        let furMat = SCNMaterial()
-        furMat.diffuse.contents = breed.fur
-        furMat.roughness.contents = 0.9
+        // Мягкая тень на полу
+        let shadow = SKShapeNode(ellipseOf: CGSize(width: 230, height: 48))
+        shadow.fillColor = UIColor.black.withAlphaComponent(0.14)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 0, y: -115)
+        root.addChild(shadow)
         
-        let accentMat = SCNMaterial()
-        accentMat.diffuse.contents = breed.accent
-        accentMat.roughness.contents = 0.9
+        // Хвост (плавная изогнутая дуга)
+        let tailPath = CGMutablePath()
+        tailPath.move(to: CGPoint(x: 40, y: -60))
+        tailPath.addCurve(
+            to: CGPoint(x: 135, y: 25),
+            control1: CGPoint(x: 115, y: -75),
+            control2: CGPoint(x: 150, y: -25)
+        )
+        let tail = SKShapeNode(path: tailPath)
+        tail.strokeColor = breed.accent
+        tail.lineWidth = breed.fluffy ? 34 : 22
+        tail.lineCap = .round
+        root.addChild(tail)
         
-        let whiteMat = SCNMaterial()
-        whiteMat.diffuse.contents = UIColor.white.withAlphaComponent(0.85)
+        let wagL = SKAction.rotate(toAngle: 0.14, duration: 0.9)
+        let wagR = SKAction.rotate(toAngle: -0.14, duration: 0.9)
+        wagL.timingMode = .easeInEaseOut
+        wagR.timingMode = .easeInEaseOut
+        tail.run(SKAction.repeatForever(SKAction.sequence([wagL, wagR])))
         
-        let bodyNode = SCNNode()
-        root.addChildNode(bodyNode)
+        // Тело
+        let bodyNode = SKNode()
+        bodyNode.position = CGPoint(x: 0, y: -45)
+        root.addChild(bodyNode)
         
-        let r: CGFloat = breed.fluffy ? 0.48 : 0.40
-        let torsoGeo = SCNCapsule(capRadius: r, height: 1.15)
-        torsoGeo.materials = [furMat]
-        bodyNode.addChildNode(SCNNode(geometry: torsoGeo))
+        let bodyW: CGFloat = breed.fluffy ? 195 : 168
+        let bodyH: CGFloat = 155
+        let torso = SKShapeNode(ellipseOf: CGSize(width: bodyW, height: bodyH))
+        torso.fillColor = breed.fur
+        torso.strokeColor = breed.accent.withAlphaComponent(0.35)
+        torso.lineWidth = 3
+        bodyNode.addChild(torso)
         
-        let chestGeo = SCNSphere(radius: r * 0.78)
-        chestGeo.materials = [whiteMat]
-        let chest = SCNNode(geometry: chestGeo)
-        chest.position = SCNVector3(0, 0.18, r * 0.45)
-        bodyNode.addChildNode(chest)
+        // Грудка
+        let chest = SKShapeNode(ellipseOf: CGSize(width: bodyW * 0.55, height: bodyH * 0.6))
+        chest.fillColor = UIColor.white.withAlphaComponent(0.35)
+        chest.strokeColor = .clear
+        chest.position = CGPoint(x: 0, y: 12)
+        bodyNode.addChild(chest)
         
-        let leftPawPivot = makeFrontLeg(side: -1.0, furMat: furMat, whiteMat: whiteMat)
-        bodyNode.addChildNode(leftPawPivot)
+        // Подвижные передние лапки с подушечками
+        let leftPaw = makePaw(fur: breed.fur, accent: breed.accent)
+        leftPaw.position = CGPoint(x: -44, y: -62)
+        bodyNode.addChild(leftPaw)
         
-        let rightPawPivot = makeFrontLeg(side: 1.0, furMat: furMat, whiteMat: whiteMat)
-        bodyNode.addChildNode(rightPawPivot)
+        let rightPaw = makePaw(fur: breed.fur, accent: breed.accent)
+        rightPaw.position = CGPoint(x: 44, y: -62)
+        bodyNode.addChild(rightPaw)
         
-        let tailNode = SCNNode()
-        tailNode.position = SCNVector3(0, -0.35, -0.38)
-        let tailGeo = SCNCapsule(capRadius: breed.fluffy ? 0.11 : 0.065, height: 0.85)
-        tailGeo.materials = [accentMat]
-        let tailMesh = SCNNode(geometry: tailGeo)
-        tailMesh.position = SCNVector3(0, 0.35, -0.15)
-        tailMesh.eulerAngles = SCNVector3(-0.55, 0, 0)
-        tailNode.addChildNode(tailMesh)
-        bodyNode.addChildNode(tailNode)
+        // Дыхание тела
+        let breatheIn = SKAction.scaleY(to: 1.04, duration: 1.2)
+        let breatheOut = SKAction.scaleY(to: 1.0, duration: 1.2)
+        torso.run(SKAction.repeatForever(SKAction.sequence([breatheIn, breatheOut])))
+                // Голова
+        let headNode = SKNode()
+        headNode.position = CGPoint(x: 0, y: 58)
+        root.addChild(headNode)
         
-        let wagL = SCNAction.rotateTo(x: 0, y: 0, z: 0.3, duration: 0.9)
-        let wagR = SCNAction.rotateTo(x: 0, y: 0, z: -0.3, duration: 0.9)
-        tailNode.runAction(SCNAction.repeatForever(SCNAction.sequence([wagL, wagR])))
-        let headNode = SCNNode()
-        let hr: CGFloat = breed.fluffy ? 0.43 : 0.38
-        let skullGeo = SCNSphere(radius: hr)
-        skullGeo.materials = [furMat]
-        let skull = SCNNode(geometry: skullGeo)
-        skull.scale = SCNVector3(1.12, 0.94, 0.98)
-        headNode.addChildNode(skull)
-        
+        // Ушки с внутренней розовой раковиной
+        let earScale: CGFloat = breed.bigEars ? 1.3 : 1.0
         for side in [-1.0, 1.0] {
-            let cheek = SCNNode(geometry: SCNSphere(radius: 0.11))
-            cheek.geometry?.materials = [whiteMat]
-            cheek.position = SCNVector3(Float(side * 0.09), -0.09, Float(hr * 0.88))
-            headNode.addChildNode(cheek)
-            
-            for w in [-1, 0, 1] {
-                let whisker = SCNNode(geometry: SCNCylinder(radius: 0.004, height: 0.32))
-                whisker.geometry?.materials = [whiteMat]
-                whisker.position = SCNVector3(Float(side * 0.24), Float(-0.08 + Double(w) * 0.03), Float(hr * 0.85))
-
-                whisker.eulerAngles = SCNVector3(0, 0, Float(side * 1.45 + Double(w) * 0.12))
-                headNode.addChildNode(whisker)
+            let ear = makeEar(outer: breed.accent, folded: breed.foldedEars, scale: earScale)
+            ear.position = CGPoint(x: CGFloat(side * 52), y: 58)
+            ear.zRotation = CGFloat(-side * 0.35)
+            headNode.addChild(ear)
+        }
+        
+        let headW: CGFloat = breed.fluffy ? 184 : 162
+        let headH: CGFloat = breed.fluffy ? 154 : 142
+        let skull = SKShapeNode(ellipseOf: CGSize(width: headW, height: headH))
+        skull.fillColor = breed.fur
+        skull.strokeColor = breed.accent.withAlphaComponent(0.35)
+        skull.lineWidth = 3
+        headNode.addChild(skull)
+        
+        // Полоски на лбу для полосатых пород
+        if breed.name.contains("Рыжик") || breed.name.contains("полосатый") || breed.name.contains("Бенгальская") || breed.name.contains("Тойгер") {
+            for i in -1...1 {
+                let stripe = SKShapeNode(rectOf: CGSize(width: 7, height: 22), cornerRadius: 3.5)
+                stripe.fillColor = breed.accent.withAlphaComponent(0.75)
+                stripe.strokeColor = .clear
+                stripe.position = CGPoint(x: CGFloat(i * 16), y: 50)
+                headNode.addChild(stripe)
             }
         }
         
+        // Глаза, зрачки и веки
+        let leftEye = makeEye(irisColor: breed.eyes, furColor: breed.fur)
+        leftEye.container.position = CGPoint(x: -34, y: 10)
+        headNode.addChild(leftEye.container)
+        
+        let rightEye = makeEye(irisColor: breed.eyes, furColor: breed.fur)
+        rightEye.container.position = CGPoint(x: 34, y: 10)
+        headNode.addChild(rightEye.container)
+        
+        // Щёчки, носик, ротик и усы
         for side in [-1.0, 1.0] {
-            let earPivot = SCNNode()
-            earPivot.position = SCNVector3(Float(side * 0.24), Float(hr * 0.78), 0.0)
-            earPivot.eulerAngles = SCNVector3(0.08, 0, Float(-side * 0.32))
+            let cheek = SKShapeNode(circleOfRadius: 16)
+            cheek.fillColor = UIColor.white.withAlphaComponent(0.55)
+            cheek.strokeColor = .clear
+            cheek.position = CGPoint(x: CGFloat(side * 14), y: -22)
+            headNode.addChild(cheek)
             
-            let earScale: Float = breed.bigEars ? 1.35 : 1.0
-            let earGeo = SCNCapsule(capRadius: 0.085, height: CGFloat(0.28 * earScale))
-            earGeo.materials = [accentMat]
-            let earMesh = SCNNode(geometry: earGeo)
-            earMesh.scale = SCNVector3(1.2, 1.0, 0.45)
-            earMesh.position = SCNVector3(0, 0.10, 0)
-            earPivot.addChildNode(earMesh)
-            
-            if breed.foldedEars {
-                earPivot.eulerAngles = SCNVector3(0.95, 0, Float(-side * 0.55))
+            for row in [-1, 0, 1] {
+                let wPath = CGMutablePath()
+                wPath.move(to: CGPoint(x: CGFloat(side * 24), y: CGFloat(-18 + row * 6)))
+                wPath.addLine(to: CGPoint(x: CGFloat(side * 76), y: CGFloat(-12 + row * 11)))
+                let whisker = SKShapeNode(path: wPath)
+                whisker.strokeColor = UIColor.white.withAlphaComponent(0.85)
+                whisker.lineWidth = 2.2
+                whisker.lineCap = .round
+                headNode.addChild(whisker)
             }
-            headNode.addChildNode(earPivot)
         }
         
-        let leftEye = makeEye(color: breed.eyes)
-        leftEye.node.position = SCNVector3(-0.15, 0.05, Float(hr * 0.86))
-        headNode.addChildNode(leftEye.node)
+        let nose = SKShapeNode(ellipseOf: CGSize(width: 16, height: 11))
+        nose.fillColor = UIColor(red: 0.96, green: 0.52, blue: 0.58, alpha: 1.0)
+        nose.strokeColor = .clear
+        nose.position = CGPoint(x: 0, y: -11)
+        headNode.addChild(nose)
         
-        let rightEye = makeEye(color: breed.eyes)
-        rightEye.node.position = SCNVector3(0.15, 0.05, Float(hr * 0.86))
-        headNode.addChildNode(rightEye.node)
-        
-        let nose = SCNNode(geometry: SCNSphere(radius: 0.04))
-        nose.geometry?.firstMaterial?.diffuse.contents = UIColor.systemPink
-        nose.scale = SCNVector3(1.2, 0.8, 0.8)
-        nose.position = SCNVector3(0, -0.04, Float(hr * 0.98))
-        headNode.addChildNode(nose)
+        let mouthPath = CGMutablePath()
+        mouthPath.move(to: CGPoint(x: -12, y: -26))
+        mouthPath.addQuadCurve(to: CGPoint(x: 0, y: -21), control: CGPoint(x: -6, y: -32))
+        mouthPath.addQuadCurve(to: CGPoint(x: 12, y: -26), control: CGPoint(x: 6, y: -32))
+        let mouth = SKShapeNode(path: mouthPath)
+        mouth.strokeColor = breed.accent
+        mouth.lineWidth = 2.5
+        mouth.lineCap = .round
+        headNode.addChild(mouth)
         
         applyPose(pose, body: bodyNode, head: headNode, leftLid: leftEye.lid, rightLid: rightEye.lid)
-        root.addChildNode(headNode)
         
-        return CatNodes(body: bodyNode, head: headNode, tail: tailNode, leftEyelid: leftEye.lid, rightEyelid: rightEye.lid, leftPaw: leftPawPivot, rightPaw: rightPawPivot)
+        return Cat2DNodes(
+            root: root, body: bodyNode, head: headNode, tail: tail,
+            leftPupil: leftEye.pupil, rightPupil: rightEye.pupil,
+            leftEyelid: leftEye.lid, rightEyelid: rightEye.lid,
+            leftPaw: leftPaw, rightPaw: rightPaw, mouth: mouth
+        )
     }
     
-    private static func makeFrontLeg(side: Double, furMat: SCNMaterial, whiteMat: SCNMaterial) -> SCNNode {
-        let pivot = SCNNode()
-        pivot.position = SCNVector3(Float(side * 0.22), -0.05, 0.28)
+    private static func makePaw(fur: UIColor, accent: UIColor) -> SKNode {
+        let node = SKNode()
+        let paw = SKShapeNode(ellipseOf: CGSize(width: 44, height: 32))
+        paw.fillColor = fur
+        paw.strokeColor = accent.withAlphaComponent(0.4)
+        paw.lineWidth = 2.5
+        node.addChild(paw)
         
-        let leg = SCNNode(geometry: SCNCapsule(capRadius: 0.10, height: 0.48))
-        leg.geometry?.materials = [furMat]
-        leg.position = SCNVector3(0, -0.20, 0)
-        pivot.addChildNode(leg)
-        
-        let paw = SCNNode(geometry: SCNSphere(radius: 0.11))
-        paw.geometry?.materials = [whiteMat]
-        paw.scale = SCNVector3(1.0, 0.65, 1.25)
-        paw.position = SCNVector3(0, -0.43, 0.06)
-        pivot.addChildNode(paw)
-        
-        return pivot
+        for i in -1...1 {
+            let toe = SKShapeNode(circleOfRadius: 4)
+            toe.fillColor = UIColor(red: 0.96, green: 0.65, blue: 0.70, alpha: 0.8)
+            toe.strokeColor = .clear
+            toe.position = CGPoint(x: CGFloat(i * 9), y: -5)
+            node.addChild(toe)
+        }
+        return node
     }
     
-    private static func makeEye(color: UIColor) -> (node: SCNNode, lid: SCNNode) {
-        let container = SCNNode()
-        let iris = SCNNode(geometry: SCNSphere(radius: 0.062))
-        iris.geometry?.firstMaterial?.diffuse.contents = color
-        iris.geometry?.firstMaterial?.specular.contents = UIColor.white
-        container.addChildNode(iris)
+    private static func makeEar(outer: UIColor, folded: Bool, scale: CGFloat) -> SKNode {
+        let node = SKNode()
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -26 * scale, y: -15))
+        path.addQuadCurve(to: CGPoint(x: 0, y: 42 * scale), control: CGPoint(x: -18 * scale, y: 28 * scale))
+        path.addQuadCurve(to: CGPoint(x: 26 * scale, y: -15), control: CGPoint(x: 18 * scale, y: 28 * scale))
+        path.closeSubpath()
         
-        let pupil = SCNNode(geometry: SCNSphere(radius: 0.034))
-        pupil.geometry?.firstMaterial?.diffuse.contents = UIColor.black
-        pupil.position = SCNVector3(0, 0, 0.038)
-        pupil.scale = SCNVector3(0.6, 1.25, 0.5)
-        container.addChildNode(pupil)
+        let ear = SKShapeNode(path: path)
+        ear.fillColor = outer
+        ear.strokeColor = .clear
+        node.addChild(ear)
         
-        let lid = SCNNode(geometry: SCNSphere(radius: 0.066))
-        lid.geometry?.firstMaterial?.diffuse.contents = UIColor.darkGray
-        lid.scale = SCNVector3(1.05, 0.05, 1.05)
-        lid.position = SCNVector3(0, 0.04, 0.01)
-        container.addChildNode(lid)
+        let inner = SKShapeNode(ellipseOf: CGSize(width: 22 * scale, height: 30 * scale))
+        inner.fillColor = UIColor(red: 0.98, green: 0.72, blue: 0.76, alpha: 1.0)
+        inner.strokeColor = .clear
+        inner.position = CGPoint(x: 0, y: 6 * scale)
+        node.addChild(inner)
         
-        return (container, lid)
+        if folded {
+            node.yScale = 0.55
+        }
+        return node
     }
     
-    private static func applyPose(_ pose: CatPose, body: SCNNode, head: SCNNode, leftLid: SCNNode, rightLid: SCNNode) {
+    private static func makeEye(irisColor: UIColor, furColor: UIColor) -> (container: SKNode, pupil: SKShapeNode, lid: SKShapeNode) {
+        let container = SKNode()
+        let white = SKShapeNode(circleOfRadius: 17)
+        white.fillColor = .white
+        white.strokeColor = UIColor.black.withAlphaComponent(0.15)
+        white.lineWidth = 1.5
+        container.addChild(white)
+        
+        let iris = SKShapeNode(circleOfRadius: 13)
+        iris.fillColor = irisColor
+        iris.strokeColor = .clear
+        container.addChild(iris)
+        
+        let pupil = SKShapeNode(ellipseOf: CGSize(width: 9, height: 18))
+        pupil.fillColor = .black
+        pupil.strokeColor = .clear
+        iris.addChild(pupil)
+        
+        let shine = SKShapeNode(circleOfRadius: 4)
+        shine.fillColor = .white
+        shine.strokeColor = .clear
+        shine.position = CGPoint(x: -4, y: 5)
+        pupil.addChild(shine)
+        
+        let lid = SKShapeNode(ellipseOf: CGSize(width: 36, height: 36))
+        lid.fillColor = furColor
+        lid.strokeColor = .clear
+        lid.yScale = 0.05
+        lid.position = CGPoint(x: 0, y: 12)
+        container.addChild(lid)
+        
+        return (container, pupil, lid)
+    }
+    
+    private static func applyPose(_ pose: CatPose, body: SKNode, head: SKNode, leftLid: SKShapeNode, rightLid: SKShapeNode) {
         switch pose {
         case .sitting:
-            body.position = SCNVector3(0, 0.58, 0)
-            body.eulerAngles = SCNVector3(0.22, 0, 0)
-            head.position = SCNVector3(0, 1.18, 0.22)
-            head.eulerAngles = SCNVector3(0, 0, 0)
+            body.position = CGPoint(x: 0, y: -45)
+            head.position = CGPoint(x: 0, y: 58)
         case .lying:
-            body.position = SCNVector3(0, 0.34, 0)
-            body.eulerAngles = SCNVector3(1.35, 0, 0)
-            head.position = SCNVector3(0, 0.62, 0.55)
-            head.eulerAngles = SCNVector3(-0.1, 0.15, 0)
+            body.position = CGPoint(x: 0, y: -68)
+            body.yScale = 0.78
+            body.xScale = 1.15
+            head.position = CGPoint(x: 0, y: 12)
         case .sleeping:
-            body.position = SCNVector3(0, 0.32, 0)
-            body.eulerAngles = SCNVector3(1.45, 0.4, 0.3)
-            head.position = SCNVector3(0.18, 0.45, 0.42)
-            head.eulerAngles = SCNVector3(0.2, -0.5, 0.35)
-            leftLid.scale = SCNVector3(1.05, 1.0, 1.05)
-            rightLid.scale = SCNVector3(1.05, 1.0, 1.05)
+            body.position = CGPoint(x: 0, y: -72)
+            body.yScale = 0.75
+            body.xScale = 1.18
+            head.position = CGPoint(x: 18, y: -5)
+            head.zRotation = -0.25
+            leftLid.yScale = 1.0
+            leftLid.position = .zero
+            rightLid.yScale = 1.0
+            rightLid.position = .zero
         case .stretching:
-            body.position = SCNVector3(0, 0.48, -0.1)
-            body.eulerAngles = SCNVector3(0.85, 0, 0)
-            head.position = SCNVector3(0, 0.52, 0.58)
-            head.eulerAngles = SCNVector3(-0.25, 0, 0)
+            body.position = CGPoint(x: -10, y: -55)
+            body.xScale = 1.25
+            body.yScale = 0.85
+            head.position = CGPoint(x: 28, y: 20)
+            head.zRotation = -0.15
         }
     }
 }
+
