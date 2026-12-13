@@ -28,6 +28,7 @@ final class Cat3DController: ObservableObject {
     private var headTilt: CGFloat = 0.0
     private var basePawY: CGFloat = -90
     private var isHungryState = false
+    private var isKneading = false
     
     private var floorY: CGFloat { max(365, scene.size.height * 0.49) }
     
@@ -45,7 +46,6 @@ final class Cat3DController: ObservableObject {
             sound.setPurrIntensity(isHungryState ? 0 : (petTime / 2.5))
         }
         
-        // Жёсткая пружина для шеи, чтобы голова не отрывалась
         let stiffness: CGFloat = 0.22
         let damping: CGFloat = 0.72
         headVelocity.x = (headVelocity.x - headOffset.x * stiffness) * damping
@@ -57,6 +57,17 @@ final class Cat3DController: ObservableObject {
         if let n = nodes {
             n.head.position = CGPoint(x: n.baseHeadPos.x + headOffset.x, y: n.baseHeadPos.y + headOffset.y)
             n.head.zRotation = headTilt
+            
+            if isKneading && !isHungryState {
+                pawPhase += 0.14
+                let leftLift = max(0, sin(pawPhase)) * 10
+                let rightLift = max(0, sin(pawPhase + .pi)) * 10
+                n.leftPaw.position.y = basePawY + leftLift
+                n.rightPaw.position.y = basePawY + rightLift
+                n.leftPaw.yScale = leftLift < 2 ? 0.82 : 1.05
+                n.rightPaw.yScale = rightLift < 2 ? 0.82 : 1.05
+                n.body.zRotation = sin(pawPhase) * 0.035
+            }
         }
     }
     private func setupEnvironment() {
@@ -203,6 +214,7 @@ final class Cat3DController: ObservableObject {
         headOffset = .zero
         headVelocity = .zero
         headTilt = 0
+        isKneading = false
         sound.setPurrIntensity(0)
         catContainer.removeAllActions()
         catContainer.position = CGPoint(x: scene.size.width / 2, y: floorY)
@@ -221,6 +233,7 @@ final class Cat3DController: ObservableObject {
         isHungryState = hungry
         if hungry {
             petTime = 0
+            isKneading = false
             sound.setPurrIntensity(0)
         }
         applyHungerVisuals()
@@ -247,6 +260,7 @@ final class Cat3DController: ObservableObject {
         }
         
         petTime = min(3.0, petTime + 0.12)
+        isKneading = petTime > 1.8
         let intensity = petTime / 2.5
         sound.setPurrIntensity(intensity)
         
@@ -269,6 +283,7 @@ final class Cat3DController: ObservableObject {
     }
     
     func moveLaser(at point: CGPoint, in size: CGSize) {
+        isKneading = false
         let skX = max(35, min(size.width - 35, point.x))
         let maxFloorY = floorY - 35
         let minFloorY = floorY - 115
@@ -278,7 +293,6 @@ final class Cat3DController: ObservableObject {
         laserDot.isHidden = false
         laserDot.position = CGPoint(x: skX, y: skY)
         
-        // Разворот кота лицом к точке лазера (модель нарисована смотрящей влево/вперёд, поэтому xScale = -1 смотрит вправо)
         if skX > catContainer.position.x + 8 {
             catContainer.xScale = -1.0
         } else if skX < catContainer.position.x - 8 {
@@ -306,7 +320,6 @@ final class Cat3DController: ObservableObject {
         let baseY = floorY
         let homeX = scene.size.width / 2
         
-        // Перед прыжком строго разворачиваемся лицом к цели
         catContainer.xScale = (targetX >= catContainer.position.x) ? -1.0 : 1.0
         
         let jump = SKAction.move(to: CGPoint(x: (catContainer.position.x + targetX) / 2, y: baseY + 38), duration: 0.16)
@@ -314,7 +327,6 @@ final class Cat3DController: ObservableObject {
         let land = SKAction.move(to: CGPoint(x: targetX, y: baseY), duration: 0.15)
         land.timingMode = .easeIn
         
-        // Перед возвратом домой тоже поворачиваемся лицом в сторону центра
         let faceHome = SKAction.run { [weak self] in
             guard let self = self else { return }
             self.catContainer.xScale = (homeX >= self.catContainer.position.x) ? -1.0 : 1.0
@@ -330,11 +342,15 @@ final class Cat3DController: ObservableObject {
     }
     
     func stopAction() {
+        isKneading = false
         applyHungerVisuals()
         nodes?.leftPupil.position = .zero
         nodes?.rightPupil.position = .zero
         nodes?.leftPaw.position.y = basePawY
         nodes?.rightPaw.position.y = basePawY
+        nodes?.leftPaw.yScale = 1.0
+        nodes?.rightPaw.yScale = 1.0
+        nodes?.body.zRotation = 0
     }
     
     func rotateCat(by angle: Float) {
