@@ -1,5 +1,5 @@
 import SwiftUI
-import SceneKit
+import SpriteKit
 
 struct ContentView: View {
     @StateObject private var ctrl = Cat3DController()
@@ -25,7 +25,7 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                SceneView(scene: ctrl.scene, options: [.autoenablesDefaultLighting])
+                SpriteView(scene: ctrl.scene)
                     .ignoresSafeArea()
                     .gesture(
                         DragGesture(minimumDistance: 0)
@@ -43,7 +43,7 @@ struct ContentView: View {
                                         loveMap[catIndex] = min(currentCat.maxLove, currentLove + 1)
                                     }
                                 case .rotate:
-                                    ctrl.rotateCat(by: Float(val.translation.width) * 0.002)
+                                    ctrl.rotateCat(by: Float(val.translation.width))
                                 }
                             }
                             .onEnded { _ in
@@ -67,8 +67,6 @@ struct ContentView: View {
                         hunger = max(0.0, hunger - 0.015)
                         ctrl.updateBowl(hungerRatio: hunger)
                     }
-
-
                 VStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
