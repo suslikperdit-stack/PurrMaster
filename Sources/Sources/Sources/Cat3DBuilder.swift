@@ -70,7 +70,7 @@ enum Cat3DBuilder {
         for side in [-1.0, 1.0] {
             let cheek = SCNNode(geometry: SCNSphere(radius: 0.11))
             cheek.geometry?.materials = [whiteMat]
-            cheek.position = SCNVector3(Float(side * 0.09), -0.09, hr * 0.88)
+            cheek.position = SCNVector3(Float(side * 0.09), -0.09, Float(hr * 0.88))
             headNode.addChildNode(cheek)
             
             for w in [-1, 0, 1] {
@@ -103,17 +103,17 @@ enum Cat3DBuilder {
         }
         
         let leftEye = makeEye(color: breed.eyes)
-        leftEye.node.position = SCNVector3(-0.15, 0.05, hr * 0.86)
+        leftEye.node.position = SCNVector3(-0.15, 0.05, Float(hr * 0.86))
         headNode.addChildNode(leftEye.node)
         
         let rightEye = makeEye(color: breed.eyes)
-        rightEye.node.position = SCNVector3(0.15, 0.05, hr * 0.86)
+        rightEye.node.position = SCNVector3(0.15, 0.05, Float(hr * 0.86))
         headNode.addChildNode(rightEye.node)
         
         let nose = SCNNode(geometry: SCNSphere(radius: 0.04))
         nose.geometry?.firstMaterial?.diffuse.contents = UIColor.systemPink
         nose.scale = SCNVector3(1.2, 0.8, 0.8)
-        nose.position = SCNVector3(0, -0.04, hr * 0.98)
+        nose.position = SCNVector3(0, -0.04, Float(hr * 0.98))
         headNode.addChildNode(nose)
         
         applyPose(pose, body: bodyNode, head: headNode, leftLid: leftEye.lid, rightLid: rightEye.lid)
