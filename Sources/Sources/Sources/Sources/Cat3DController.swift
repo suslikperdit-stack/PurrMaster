@@ -21,33 +21,55 @@ final class Cat3DController: ObservableObject {
     private var petTime: Float = 0.0
     private var decayTimer: Timer?
     private var pawPhase: CGFloat = 0.0
+    private var headVelocity: CGPoint = .zero
+    private var headOffset: CGPoint = .zero
+    
+    private var floorY: CGFloat { max(220, scene.size.height * 0.34) }
     
     init() {
         scene.scaleMode = .resizeFill
         setupEnvironment()
-        decayTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            if self.petTime > 0 {
-                self.petTime = max(0, self.petTime - 0.08)
-                self.sound.setPurrIntensity(self.petTime / 2.5)
-            }
+        decayTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
+            self?.updatePhysicsStep()
+        }
+    }
+    
+    private func updatePhysicsStep() {
+        if petTime > 0 {
+            petTime = max(0, petTime - 0.025)
+            sound.setPurrIntensity(petTime / 2.5)
+        }
+        
+        // Плавная пружинная физика головы (закон Гука с затуханием)
+        let stiffness: CGFloat = 0.14
+        let damping: CGFloat = 0.78
+        let forceX = -headOffset.x * stiffness
+        let forceY = -headOffset.y * stiffness
+        
+        headVelocity.x = (headVelocity.x + forceX) * damping
+        headVelocity.y = (headVelocity.y + forceY) * damping
+        headOffset.x += headVelocity.x
+        headOffset.y += headVelocity.y
+        
+        if let head = nodes?.head {
+            let baseHeadY: CGFloat = 58
+            head.position = CGPoint(x: headOffset.x, y: baseHeadY + headOffset.y)
+            head.zRotation = -headOffset.x * 0.008
         }
     }
     
     private func setupEnvironment() {
-        // Стена и пол
-        wallNode = SKShapeNode(rectOf: CGSize(width: 2000, height: 2000))
+        wallNode = SKShapeNode(rectOf: CGSize(width: 2500, height: 2500))
         wallNode.strokeColor = .clear
         wallNode.zPosition = -10
         scene.addChild(wallNode)
         
-        floorNode = SKShapeNode(rectOf: CGSize(width: 2000, height: 700))
+        floorNode = SKShapeNode(rectOf: CGSize(width: 2500, height: 800))
         floorNode.strokeColor = .clear
         floorNode.position = CGPoint(x: 200, y: 120)
         floorNode.zPosition = -8
         scene.addChild(floorNode)
         
-        // Окно с рамой на фоне
         let windowFrame = SKShapeNode(rectOf: CGSize(width: 170, height: 210), cornerRadius: 12)
         windowFrame.fillColor = UIColor.white.withAlphaComponent(0.85)
         windowFrame.strokeColor = UIColor.brown.withAlphaComponent(0.4)
@@ -70,20 +92,18 @@ final class Cat3DController: ObservableObject {
         crossH.strokeColor = .clear
         windowFrame.addChild(crossH)
         
-        // Уютный коврик под котом
-        rugNode = SKShapeNode(ellipseOf: CGSize(width: 310, height: 85))
+        rugNode = SKShapeNode(ellipseOf: CGSize(width: 320, height: 85))
         rugNode.strokeColor = UIColor.white.withAlphaComponent(0.4)
         rugNode.lineWidth = 3
-        rugNode.position = CGPoint(x: 200, y: 240)
+        rugNode.position = CGPoint(x: 200, y: 210)
         rugNode.zPosition = -5
         scene.addChild(rugNode)
         
-        // Миска и корм справа внизу
         let bowl = SKShapeNode(ellipseOf: CGSize(width: 78, height: 32))
         bowl.fillColor = UIColor.systemRed
         bowl.strokeColor = UIColor.black.withAlphaComponent(0.2)
         bowl.lineWidth = 2
-        bowl.position = CGPoint(x: 315, y: 190)
+        bowl.position = CGPoint(x: 315, y: 175)
         bowl.zPosition = -3
         scene.addChild(bowl)
         
@@ -93,16 +113,14 @@ final class Cat3DController: ObservableObject {
         foodMound.position = CGPoint(x: 0, y: 4)
         bowl.addChild(foodMound)
         
-        // Контейнер для кота
-        catContainer.position = CGPoint(x: 200, y: 340)
+        catContainer.position = CGPoint(x: 200, y: 280)
         catContainer.zPosition = 0
         scene.addChild(catContainer)
         
-        // Точка лазерной указки со свечением
-        laserDot = SKShapeNode(circleOfRadius: 8)
+        laserDot = SKShapeNode(circleOfRadius: 7)
         laserDot.fillColor = .red
         laserDot.strokeColor = UIColor.red.withAlphaComponent(0.45)
-        laserDot.lineWidth = 6
+        laserDot.lineWidth = 5
         laserDot.zPosition = 20
         laserDot.isHidden = true
         scene.addChild(laserDot)
@@ -124,9 +142,11 @@ final class Cat3DController: ObservableObject {
     
     func loadCat(_ breed: CatBreed, pose: CatPose) {
         petTime = 0
+        headOffset = .zero
+        headVelocity = .zero
         sound.setPurrIntensity(0)
         catContainer.removeAllActions()
-        catContainer.position = CGPoint(x: scene.size.width / 2, y: scene.size.height * 0.43)
+        catContainer.position = CGPoint(x: scene.size.width / 2, y: floorY)
         catContainer.xScale = 1.0
         
         catContainer.removeAllChildren()
@@ -144,10 +164,12 @@ final class Cat3DController: ObservableObject {
             hapticSoft.impactOccurred(intensity: CGFloat(min(0.8, intensity)))
         }
         
-        let tilt = max(-0.18, min(0.18, -dx * 0.002))
-        nodes?.head.run(SKAction.rotate(toAngle: tilt, duration: 0.15))
+        // Плавное смещение головы за рукой без рывков
+        let targetX = max(-16, min(16, dx * 0.08))
+        let targetY = max(-12, min(12, -dy * 0.08))
+        headVelocity.x += (targetX - headOffset.x) * 0.25
+        headVelocity.y += (targetY - headOffset.y) * 0.25
         
-        // Прищуривание от удовольствия
         nodes?.leftEyelid.yScale = 0.88
         nodes?.leftEyelid.position = CGPoint(x: 0, y: 2)
         nodes?.rightEyelid.yScale = 0.88
@@ -157,57 +179,63 @@ final class Cat3DController: ObservableObject {
     }
     
     func moveLaser(at point: CGPoint, in size: CGSize) {
-        let skPoint = CGPoint(x: point.x, y: size.height - point.y)
-        laserDot.isHidden = false
-        laserDot.position = skPoint
+        let skX = max(30, min(size.width - 30, point.x))
+        // Лазер светит только на пол (ниже уровня кота), не поднимаясь в воздух
+        let maxFloorY = floorY - 25
+        let minFloorY: CGFloat = 135
+        let rawY = size.height - point.y
+        let skY = max(minFloorY, min(maxFloorY, rawY))
         
-        // Кот поворачивается в сторону лазера
-        if skPoint.x < catContainer.position.x - 15 {
+        laserDot.isHidden = false
+        laserDot.position = CGPoint(x: skX, y: skY)
+        
+        // Разворот кота к лазеру
+        if skX < catContainer.position.x - 18 {
             catContainer.xScale = -1.0
-        } else if skPoint.x > catContainer.position.x + 15 {
+        } else if skX > catContainer.position.x + 18 {
             catContainer.xScale = 1.0
         }
         
-        // Глаза широко открыты и следят за точкой
+        // Наклон головы вниз к точке на полу и слежение зрачками
+        headOffset.y = -10
         nodes?.leftEyelid.yScale = 0.05
         nodes?.rightEyelid.yScale = 0.05
-        let offsetX = max(-4.0, min(4.0, (skPoint.x - catContainer.position.x) * 0.02 * catContainer.xScale))
-        let offsetY = max(-4.0, min(4.0, (skPoint.y - catContainer.position.y) * 0.02))
-        nodes?.leftPupil.position = CGPoint(x: offsetX, y: offsetY)
-        nodes?.rightPupil.position = CGPoint(x: offsetX, y: offsetY)
+        let pupilX = max(-4.0, min(4.0, (skX - catContainer.position.x) * 0.025 * catContainer.xScale))
+        nodes?.leftPupil.position = CGPoint(x: pupilX, y: -3.5)
+        nodes?.rightPupil.position = CGPoint(x: pupilX, y: -3.5)
         
-        // Мило перебирает передними лапками
-        pawPhase += 0.45
-        nodes?.leftPaw.position.y = -55 + abs(sin(pawPhase)) * 18
-        nodes?.rightPaw.position.y = -55 + abs(cos(pawPhase)) * 18
-        
-        if Int(pawPhase * 2) % 4 == 0 {
-            hapticSoft.impactOccurred(intensity: 0.35)
-        }
+        // Перебирает лапками на месте
+        pawPhase += 0.4
+        nodes?.leftPaw.position.y = -58 + abs(sin(pawPhase)) * 12
+        nodes?.rightPaw.position.y = -58 + abs(cos(pawPhase)) * 12
     }
     
     func pounceAtLaser() {
         guard !laserDot.isHidden else { return }
         hapticMed.impactOccurred()
         
-        let targetX = max(80, min(scene.size.width - 80, laserDot.position.x))
-        let targetY = max(180, min(scene.size.height * 0.55, laserDot.position.y + 40))
-        let homePos = CGPoint(x: scene.size.width / 2, y: scene.size.height * 0.43)
+        // Прыжок строго по горизонтали вдоль пола (Y остаётся привязанным к полу)
+        let targetX = max(90, min(scene.size.width - 90, laserDot.position.x))
+        let baseY = floorY
+        let homeX = scene.size.width / 2
         
-        let jump = SKAction.move(to: CGPoint(x: targetX, y: targetY + 45), duration: 0.18)
+        let jump = SKAction.move(to: CGPoint(x: (catContainer.position.x + targetX) / 2, y: baseY + 42), duration: 0.16)
         jump.timingMode = .easeOut
-        let land = SKAction.move(to: CGPoint(x: targetX, y: targetY), duration: 0.15)
+        let land = SKAction.move(to: CGPoint(x: targetX, y: baseY), duration: 0.15)
         land.timingMode = .easeIn
-        let goHome = SKAction.move(to: homePos, duration: 0.4)
+        let returnWalk = SKAction.move(to: CGPoint(x: homeX, y: baseY), duration: 0.45)
         
-        catContainer.run(SKAction.sequence([jump, land, SKAction.wait(duration: 0.25), goHome])) { [weak self] in
+        catContainer.run(SKAction.sequence([jump, land, SCNActionWait(0.25), returnWalk])) { [weak self] in
             self?.stopAction()
         }
         laserDot.isHidden = true
     }
     
+    private func SCNActionWait(_ sec: TimeInterval) -> SKAction {
+        return SKAction.wait(forDuration: sec)
+    }
+    
     func stopAction() {
-        nodes?.head.run(SKAction.rotate(toAngle: 0, duration: 0.25))
         nodes?.leftEyelid.yScale = 0.05
         nodes?.leftEyelid.position = CGPoint(x: 0, y: 12)
         nodes?.rightEyelid.yScale = 0.05
@@ -225,8 +253,9 @@ final class Cat3DController: ObservableObject {
     func feedCat(hungerRatio: Float) {
         hapticMed.impactOccurred()
         updateBowl(hungerRatio: hungerRatio)
-        let hopUp = SKAction.moveBy(x: 0, y: 35, duration: 0.15)
-        let hopDown = SKAction.moveBy(x: 0, y: -35, duration: 0.15)
+        let baseY = floorY
+        let hopUp = SKAction.moveTo(y: baseY + 24, duration: 0.14)
+        let hopDown = SKAction.moveTo(y: baseY, duration: 0.14)
         catContainer.run(SKAction.sequence([hopUp, hopDown]))
     }
     
@@ -236,5 +265,3 @@ final class Cat3DController: ObservableObject {
         foodMound.yScale = scale
     }
 }
-
-
