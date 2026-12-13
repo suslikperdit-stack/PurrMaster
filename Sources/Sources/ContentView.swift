@@ -45,7 +45,6 @@ struct ContentView: View {
                                     if pose == .sleeping || pose == .lying {
                                         savedPoseBeforeLaser = pose
                                         pose = .sitting
-                                        ctrl.loadCat(currentCat, pose: .sitting)
                                     }
                                     ctrl.moveLaser(at: val.location, in: geo.size)
                                     if !isHungry {
@@ -64,11 +63,8 @@ struct ContentView: View {
                                     }
                                     if let restorePose = savedPoseBeforeLaser {
                                         savedPoseBeforeLaser = nil
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
-                                            if mode == .laser {
-                                                pose = restorePose
-                                                ctrl.loadCat(currentCat, pose: restorePose)
-                                            }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                                            pose = restorePose
                                         }
                                     }
                                 } else {
@@ -134,9 +130,8 @@ struct ContentView: View {
                             ForEach(CatPose.allCases) { p in Text(p.rawValue).tag(p) }
                         }
                         .pickerStyle(.segmented)
-                        .onChange(of: pose) {
-                            savedPoseBeforeLaser = nil
-                            ctrl.loadCat(currentCat, pose: $0)
+                        .onChange(of: pose) { newPose in
+                            ctrl.loadCat(currentCat, pose: newPose)
                         }
                         
                         Picker("Режим", selection: $mode) {
