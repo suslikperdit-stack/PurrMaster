@@ -11,6 +11,7 @@ struct ContentView: View {
     
     @State private var theme: RoomTheme = .cozyRoom
     @State private var pose: CatPose = .sitting
+    @State private var savedPoseBeforeLaser: CatPose? = nil
     @State private var mode: InteractionMode = .pet
     @State private var isPurring = false
     
@@ -41,8 +42,8 @@ struct ContentView: View {
                                         loveMap[catIndex] = min(currentCat.maxLove, currentLove + 1)
                                     }
                                 case .laser:
-                                    // Если кот спал или лежал — перед игрой с лазером он встаёт
                                     if pose == .sleeping || pose == .lying {
+                                        savedPoseBeforeLaser = pose
                                         pose = .sitting
                                         ctrl.loadCat(currentCat, pose: .sitting)
                                     }
@@ -60,6 +61,15 @@ struct ContentView: View {
                                     ctrl.pounceAtLaser()
                                     if !isHungry {
                                         loveMap[catIndex] = min(currentCat.maxLove, currentLove + 12)
+                                    }
+                                    if let restorePose = savedPoseBeforeLaser {
+                                        savedPoseBeforeLaser = nil
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+                                            if mode == .laser {
+                                                pose = restorePose
+                                                ctrl.loadCat(currentCat, pose: restorePose)
+                                            }
+                                        }
                                     }
                                 } else {
                                     ctrl.stopAction()
@@ -124,7 +134,10 @@ struct ContentView: View {
                             ForEach(CatPose.allCases) { p in Text(p.rawValue).tag(p) }
                         }
                         .pickerStyle(.segmented)
-                        .onChange(of: pose) { ctrl.loadCat(currentCat, pose: $0) }
+                        .onChange(of: pose) {
+                            savedPoseBeforeLaser = nil
+                            ctrl.loadCat(currentCat, pose: $0)
+                        }
                         
                         Picker("Режим", selection: $mode) {
                             ForEach(InteractionMode.allCases) { m in Text(m.rawValue).tag(m) }
@@ -159,12 +172,14 @@ struct ContentView: View {
                                     Button(action: {
                                         if isUnlocked {
                                             catIndex = cat.id
+                                            savedPoseBeforeLaser = nil
                                             ctrl.loadCat(cat, pose: pose)
                                         } else if canBuy {
                                             coins -= cat.cost
                                             unlockedIds.insert(cat.id)
                                             catIndex = cat.id
                                             loveMap[cat.id] = 0
+                                            savedPoseBeforeLaser = nil
                                             ctrl.loadCat(cat, pose: pose)
                                         }
                                     }) {
