@@ -327,7 +327,8 @@ final class Cat3DController: ObservableObject {
         land.timingMode = .easeIn
         let returnWalk = SKAction.move(to: CGPoint(x: homeX, y: baseY), duration: 0.45)
         
-        catContainer.run(SKAction.sequence([jump, land, SKAction.wait(duration: 0.25), returnWalk])) { [weak self] in
+       catContainer.run(SKAction.sequence([jump, land, SKAction.wait(forDuration: 0.25), returnWalk])) { [weak self] in
+
             self?.stopAction()
         }
         laserDot.isHidden = true
