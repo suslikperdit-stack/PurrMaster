@@ -6,7 +6,7 @@ struct ContentView: View {
     @State private var catIndex = 0
     @State private var unlockedIds: Set<Int> = [0]
     @State private var coins: Int = 50
-    @State private var hunger: Float = 0.65
+    @State private var hunger: Float = 0.70
     @State private var loveMap: [Int: Int] = [0: 0]
     
     @State private var theme: RoomTheme = .cozyRoom
@@ -18,8 +18,11 @@ struct ContentView: View {
     
     var currentCat: CatBreed { allCats[catIndex] }
     var currentLove: Int { loveMap[catIndex] ?? 0 }
+    var isHungry: Bool { hunger <= 0.15 }
+    
     var totalIncome: Int {
-        allCats.filter { unlockedIds.contains($0.id) }.reduce(0) { $0 + $1.incomePerSec }
+        let base = allCats.filter { unlockedIds.contains($0.id) }.reduce(0) { $0 + $1.incomePerSec }
+        return isHungry ? max(1, Int(Double(base) * 0.1)) : base
     }
     
     var body: some View {
@@ -33,13 +36,18 @@ struct ContentView: View {
                                 switch mode {
                                 case .pet:
                                     let purring = ctrl.petCat(dx: val.translation.width, dy: val.translation.height)
-                                    isPurring = purring
-                                    if purring && hunger > 0.1 {
+                                    isPurring = purring && !isHungry
+                                    if isPurring {
                                         loveMap[catIndex] = min(currentCat.maxLove, currentLove + 1)
                                     }
                                 case .laser:
+                                    // Если кот спал или лежал — перед игрой с лазером он встаёт
+                                    if pose == .sleeping || pose == .lying {
+                                        pose = .sitting
+                                        ctrl.loadCat(currentCat, pose: .sitting)
+                                    }
                                     ctrl.moveLaser(at: val.location, in: geo.size)
-                                    if hunger > 0.15 {
+                                    if !isHungry {
                                         loveMap[catIndex] = min(currentCat.maxLove, currentLove + 1)
                                     }
                                 case .rotate:
@@ -50,7 +58,9 @@ struct ContentView: View {
                                 isPurring = false
                                 if mode == .laser {
                                     ctrl.pounceAtLaser()
-                                    loveMap[catIndex] = min(currentCat.maxLove, currentLove + 12)
+                                    if !isHungry {
+                                        loveMap[catIndex] = min(currentCat.maxLove, currentLove + 12)
+                                    }
                                 } else {
                                     ctrl.stopAction()
                                 }
@@ -60,18 +70,20 @@ struct ContentView: View {
                         ctrl.setTheme(theme)
                         ctrl.loadCat(currentCat, pose: pose)
                         ctrl.updateBowl(hungerRatio: hunger)
+                        ctrl.setHungry(isHungry)
                     }
                     .onReceive(incomeTimer) { _ in
-                        let multiplier = hunger > 0.2 ? 1.0 : 0.25
-                        coins += max(1, Int(Double(totalIncome) * multiplier))
-                        hunger = max(0.0, hunger - 0.015)
+                        coins += totalIncome
+                        hunger = max(0.0, hunger - 0.005)
                         ctrl.updateBowl(hungerRatio: hunger)
+                        ctrl.setHungry(isHungry)
                     }
                 VStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Label("\(coins) (+\(totalIncome)/с)", systemImage: "fish.circle.fill")
-                                .font(.subheadline).fontWeight(.heavy).foregroundColor(.orange)
+                                .font(.subheadline).fontWeight(.heavy)
+                                .foregroundColor(isHungry ? .red : .orange)
                             Spacer()
                             Picker("Фон", selection: $theme) {
                                 ForEach(RoomTheme.allCases) { t in Text(t.rawValue).tag(t) }
@@ -83,14 +95,18 @@ struct ContentView: View {
                         HStack {
                             Text(currentCat.name).font(.headline).fontWeight(.heavy)
                             Spacer()
-                            if isPurring {
+                            if isHungry {
+                                Text("ДЕБАФФ: Голоден! (-90% дохода)")
+                                    .font(.caption2).fontWeight(.bold).foregroundColor(.red)
+                            } else if isPurring {
                                 Text("Муррр... 💕").font(.caption).fontWeight(.bold).foregroundColor(.pink)
                             }
                         }
                         
                         HStack(spacing: 6) {
                             Text("Сытость:").font(.caption2).foregroundColor(.secondary)
-                            ProgressView(value: Double(hunger), total: 1.0).tint(.green)
+                            ProgressView(value: Double(hunger), total: 1.0)
+                                .tint(isHungry ? .red : .green)
                         }
                         
                         HStack(spacing: 6) {
@@ -115,11 +131,13 @@ struct ContentView: View {
                         }
                         .pickerStyle(.segmented)
                         
-                        let foodCost = max(15, totalIncome * 3)
+                        let baseIncome = allCats.filter { unlockedIds.contains($0.id) }.reduce(0) { $0 + $1.incomePerSec }
+                        let foodCost = max(15, baseIncome * 3)
                         Button(action: {
                             if coins >= foodCost {
                                 coins -= foodCost
                                 hunger = min(1.0, hunger + 0.45)
+                                ctrl.setHungry(isHungry)
                                 ctrl.feedCat(hungerRatio: hunger)
                             }
                         }) {
@@ -175,5 +193,3 @@ struct ContentView: View {
         }
     }
 }
-
-
