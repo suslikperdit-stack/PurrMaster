@@ -76,7 +76,8 @@ enum Cat3DBuilder {
             for w in [-1, 0, 1] {
                 let whisker = SCNNode(geometry: SCNCylinder(radius: 0.004, height: 0.32))
                 whisker.geometry?.materials = [whiteMat]
-                whisker.position = SCNVector3(Float(side * 0.24), Float(-0.08 + Double(w) * 0.03), hr * 0.85)
+                whisker.position = SCNVector3(Float(side * 0.24), Float(-0.08 + Double(w) * 0.03), Float(hr * 0.85))
+
                 whisker.eulerAngles = SCNVector3(0, 0, Float(side * 1.45 + Double(w) * 0.12))
                 headNode.addChildNode(whisker)
             }
