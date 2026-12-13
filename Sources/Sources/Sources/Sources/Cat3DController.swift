@@ -10,6 +10,7 @@ final class Cat3DController: ObservableObject {
     private var wallNode = SKShapeNode()
     private var floorNode = SKShapeNode()
     private var rugNode = SKShapeNode()
+    private var windowFrame = SKShapeNode()
     private var windowPane = SKShapeNode()
     private var foodMound = SKShapeNode()
     private var laserDot = SKShapeNode()
@@ -26,7 +27,6 @@ final class Cat3DController: ObservableObject {
     private var headOffset: CGPoint = .zero
     private var basePawY: CGFloat = -90
     
-    // Поднимаем кота выше, чтобы нижнее меню его вообще не перекрывало
     private var floorY: CGFloat { max(365, scene.size.height * 0.49) }
     
     init() {
@@ -54,6 +54,7 @@ final class Cat3DController: ObservableObject {
             n.head.position = CGPoint(x: n.baseHeadPos.x + headOffset.x, y: n.baseHeadPos.y + headOffset.y)
         }
     }
+    
     private func setupEnvironment() {
         wallNode = SKShapeNode(rectOf: CGSize(width: 2500, height: 2500))
         wallNode.strokeColor = .clear
@@ -76,7 +77,7 @@ final class Cat3DController: ObservableObject {
         decorLayer.zPosition = -7
         scene.addChild(decorLayer)
         
-        let windowFrame = SKShapeNode(rectOf: CGSize(width: 155, height: 175), cornerRadius: 12)
+        windowFrame = SKShapeNode(rectOf: CGSize(width: 155, height: 175), cornerRadius: 12)
         windowFrame.fillColor = UIColor.white.withAlphaComponent(0.9)
         windowFrame.strokeColor = UIColor.brown.withAlphaComponent(0.45)
         windowFrame.lineWidth = 4
@@ -87,16 +88,6 @@ final class Cat3DController: ObservableObject {
         windowPane = SKShapeNode(rectOf: CGSize(width: 138, height: 158), cornerRadius: 8)
         windowPane.strokeColor = .clear
         windowFrame.addChild(windowPane)
-        
-        let crossV = SKShapeNode(rectOf: CGSize(width: 5, height: 158))
-        crossV.fillColor = UIColor.white.withAlphaComponent(0.9)
-        crossV.strokeColor = .clear
-        windowFrame.addChild(crossV)
-        
-        let crossH = SKShapeNode(rectOf: CGSize(width: 138, height: 5))
-        crossH.fillColor = UIColor.white.withAlphaComponent(0.9)
-        crossH.strokeColor = .clear
-        windowFrame.addChild(crossH)
         
         rugNode = SKShapeNode(ellipseOf: CGSize(width: 310, height: 74))
         rugNode.strokeColor = UIColor.white.withAlphaComponent(0.45)
@@ -138,58 +129,124 @@ final class Cat3DController: ObservableObject {
         decorLayer.removeAllChildren()
         windowPane.removeAllChildren()
         
+        // Перекладины окна
+        let crossV = SKShapeNode(rectOf: CGSize(width: 5, height: 158))
+        crossV.fillColor = UIColor.white.withAlphaComponent(0.9)
+        crossV.strokeColor = .clear
+        windowPane.addChild(crossV)
+        
+        let crossH = SKShapeNode(rectOf: CGSize(width: 138, height: 5))
+        crossH.fillColor = UIColor.white.withAlphaComponent(0.9)
+        crossH.strokeColor = .clear
+        windowPane.addChild(crossH)
+        
         switch theme {
         case .cozyRoom:
             windowPane.fillColor = UIColor(red: 0.72, green: 0.88, blue: 0.99, alpha: 1.0)
-            let pic = SKShapeNode(rectOf: CGSize(width: 64, height: 52), cornerRadius: 6)
-            pic.fillColor = UIColor(red: 0.99, green: 0.95, blue: 0.85, alpha: 1)
-            pic.strokeColor = UIColor.brown
-            pic.lineWidth = 3
-            pic.position = CGPoint(x: 68, y: 560)
-            let fishIcon = SKLabelNode(text: "🐟")
-            fishIcon.fontSize = 24
-            fishIcon.verticalAlignmentMode = .center
-            pic.addChild(fishIcon)
-            decorLayer.addChild(pic)
+            // Шторы по бокам окна
+            for side in [-1.0, 1.0] {
+                let curtain = SKShapeNode(rectOf: CGSize(width: 34, height: 195), cornerRadius: 8)
+                curtain.fillColor = UIColor(red: 0.86, green: 0.44, blue: 0.36, alpha: 0.95)
+                curtain.strokeColor = UIColor.brown.withAlphaComponent(0.3)
+                curtain.position = CGPoint(x: 200 + CGFloat(side * 84), y: 558)
+                decorLayer.addChild(curtain)
+            }
+            // Когтеточка с джутовым столбиком и помпоном слева
+            let scratchBase = SKShapeNode(rectOf: CGSize(width: 68, height: 14), cornerRadius: 5)
+            scratchBase.fillColor = UIColor(red: 0.78, green: 0.62, blue: 0.48, alpha: 1)
+            scratchBase.strokeColor = .clear
+            scratchBase.position = CGPoint(x: 56, y: 428)
+            decorLayer.addChild(scratchBase)
             
-            let pot = SKShapeNode(rectOf: CGSize(width: 42, height: 38), cornerRadius: 6)
+            let post = SKShapeNode(rectOf: CGSize(width: 22, height: 115), cornerRadius: 4)
+            post.fillColor = UIColor(red: 0.85, green: 0.74, blue: 0.56, alpha: 1)
+            post.strokeColor = UIColor.brown.withAlphaComponent(0.4)
+            post.position = CGPoint(x: 56, y: 490)
+            decorLayer.addChild(post)
+            
+            let topPerch = SKShapeNode(rectOf: CGSize(width: 58, height: 12), cornerRadius: 5)
+            topPerch.fillColor = UIColor(red: 0.78, green: 0.62, blue: 0.48, alpha: 1)
+            topPerch.strokeColor = .clear
+            topPerch.position = CGPoint(x: 56, y: 550)
+            decorLayer.addChild(topPerch)
+            
+            // Горшок с монстерой справа
+            let pot = SKShapeNode(rectOf: CGSize(width: 44, height: 42), cornerRadius: 6)
             pot.fillColor = UIColor(red: 0.82, green: 0.42, blue: 0.25, alpha: 1)
             pot.strokeColor = .clear
-            pot.position = CGPoint(x: 340, y: 425)
-            let plant = SKLabelNode(text: "🪴")
-            plant.fontSize = 48
-            plant.position = CGPoint(x: 0, y: 12)
-            pot.addChild(plant)
+            pot.position = CGPoint(x: 342, y: 440)
             decorLayer.addChild(pot)
+            
+            for angle in [-0.45, 0.0, 0.45] {
+                let leaf = SKShapeNode(ellipseOf: CGSize(width: 22, height: 44))
+                leaf.fillColor = UIColor(red: 0.22, green: 0.62, blue: 0.30, alpha: 1)
+                leaf.strokeColor = .clear
+                leaf.position = CGPoint(x: CGFloat(angle * 28), y: 34)
+                leaf.zRotation = CGFloat(-angle)
+                pot.addChild(leaf)
+            }
             
         case .sakuraGarden:
             windowPane.fillColor = UIColor(red: 1.0, green: 0.86, blue: 0.92, alpha: 1.0)
-            let treeLeft = SKLabelNode(text: "🌸")
-            treeLeft.fontSize = 72
-            treeLeft.position = CGPoint(x: 65, y: 540)
-            decorLayer.addChild(treeLeft)
+            // Ствол сакуры и розовые кроны слева
+            let trunk = SKShapeNode(rectOf: CGSize(width: 28, height: 220), cornerRadius: 8)
+            trunk.fillColor = UIColor(red: 0.36, green: 0.24, blue: 0.20, alpha: 1)
+            trunk.strokeColor = .clear
+            trunk.position = CGPoint(x: 45, y: 525)
+            decorLayer.addChild(trunk)
             
-            let lantern = SKLabelNode(text: "🏮")
-            lantern.fontSize = 46
-            lantern.position = CGPoint(x: 335, y: 535)
-            decorLayer.addChild(lantern)
+            for (dx, dy, rad) in [(45.0, 620.0, 58.0), (85.0, 595.0, 46.0), (20.0, 585.0, 44.0)] {
+                let blossom = SKShapeNode(circleOfRadius: CGFloat(rad))
+                blossom.fillColor = UIColor(red: 0.99, green: 0.68, blue: 0.80, alpha: 0.95)
+                blossom.strokeColor = .clear
+                blossom.position = CGPoint(x: CGFloat(dx), y: CGFloat(dy))
+                decorLayer.addChild(blossom)
+            }
+            
+            // Каменный японский фонарь справа
+            let lanternBase = SKShapeNode(rectOf: CGSize(width: 44, height: 95), cornerRadius: 6)
+            lanternBase.fillColor = UIColor(white: 0.65, alpha: 1)
+            lanternBase.strokeColor = .clear
+            lanternBase.position = CGPoint(x: 345, y: 465)
+            decorLayer.addChild(lanternBase)
+            
+            let lanternGlow = SKShapeNode(rectOf: CGSize(width: 24, height: 24), cornerRadius: 4)
+            lanternGlow.fillColor = UIColor.systemYellow
+            lanternGlow.strokeColor = .clear
+            lanternGlow.position = CGPoint(x: 0, y: 24)
+            lanternBase.addChild(lanternGlow)
             
         case .nightCastle:
-            windowPane.fillColor = UIColor(red: 0.12, green: 0.16, blue: 0.36, alpha: 1.0)
-            let moon = SKLabelNode(text: "🌙")
-            moon.fontSize = 36
-            moon.position = CGPoint(x: 20, y: 25)
+            windowPane.fillColor = UIColor(red: 0.10, green: 0.14, blue: 0.32, alpha: 1.0)
+            let moon = SKShapeNode(circleOfRadius: 22)
+            moon.fillColor = UIColor(red: 1.0, green: 0.95, blue: 0.72, alpha: 1)
+            moon.strokeColor = .clear
+            moon.position = CGPoint(x: 24, y: 32)
             windowPane.addChild(moon)
             
-            for xPos in [65.0, 335.0] {
-                let torch = SKLabelNode(text: "🔥")
-                torch.fontSize = 42
-                torch.position = CGPoint(x: CGFloat(xPos), y: 545)
+            // Королевские знамёна и факелы по бокам
+            for xPos in [58.0, 342.0] {
+                let banner = SKShapeNode(rectOf: CGSize(width: 48, height: 135), cornerRadius: 4)
+                banner.fillColor = UIColor(red: 0.58, green: 0.16, blue: 0.24, alpha: 1)
+                banner.strokeColor = UIColor.systemYellow
+                banner.lineWidth = 2.5
+                banner.position = CGPoint(x: CGFloat(xPos), y: 555)
+                decorLayer.addChild(banner)
+                
+                let torch = SKShapeNode(rectOf: CGSize(width: 10, height: 36), cornerRadius: 3)
+                torch.fillColor = UIColor.brown
+                torch.strokeColor = .clear
+                torch.position = CGPoint(x: CGFloat(xPos), y: 455)
                 decorLayer.addChild(torch)
+                
+                let flame = SKShapeNode(ellipseOf: CGSize(width: 18, height: 28))
+                flame.fillColor = UIColor.orange
+                flame.strokeColor = .clear
+                flame.position = CGPoint(x: 0, y: 24)
+                torch.addChild(flame)
             }
         }
     }
-    
     func loadCat(_ breed: CatBreed, pose: CatPose) {
         petTime = 0
         headOffset = .zero
@@ -306,3 +363,4 @@ final class Cat3DController: ObservableObject {
         foodMound.yScale = scale
     }
 }
+
