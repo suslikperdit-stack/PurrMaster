@@ -118,7 +118,7 @@ final class Cat3DController: ObservableObject {
         scene.rootNode.addChildNode(fish)
         
         let drop = SCNAction.move(to: SCNVector3(0.75, 0.16, 0.75), duration: 0.45)
-        let fade = SCNAction.fadeOut(withDuration: 0.3)
+        let fade = SCNAction.fadeOut(duration: 0.3)
         fish.runAction(SCNAction.sequence([drop, SCNAction.wait(duration: 0.4), fade, SCNAction.removeFromParentNode()]))
         
         let up = SCNAction.moveBy(x: 0, y: 0.22, z: 0, duration: 0.18)
