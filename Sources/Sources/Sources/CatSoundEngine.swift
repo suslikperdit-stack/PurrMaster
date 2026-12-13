@@ -14,25 +14,26 @@ final class CatSoundEngine {
         engine.attach(playerNode)
         engine.connect(playerNode, to: engine.mainMixerNode, format: format)
         
-        let frameCount = AVAudioFrameCount(44100 * 3)
+        let frameCount = AVAudioFrameCount(44100 * 4)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return }
         buffer.frameLength = frameCount
         
         let data = buffer.floatChannelData![0]
-        var b0: Float = 0, b1: Float = 0, b2: Float = 0
+        var lpState: Float = 0.0
         for i in 0..<Int(frameCount) {
             let t = Float(i) / 44100.0
-            let white = Float.random(in: -1...1)
-            b0 = 0.997 * b0 + white * 0.029
-            b1 = 0.985 * b1 + white * 0.032
-            b2 = 0.950 * b2 + white * 0.048
-            let softNoise = (b0 + b1 + b2) * 0.35
-            
-            let purrCycle = 0.5 + 0.5 * sin(2.0 * .pi * 24.0 * t)
-            let breathCycle = 0.75 + 0.25 * sin(2.0 * .pi * 0.45 * t)
-            let warmSub = sin(2.0 * .pi * 48.0 * t) * 0.12
-            
-            data[i] = (softNoise * pow(purrCycle, 1.8) + warmSub * purrCycle) * breathCycle
+            // Дыхательный цикл кота (вдох-выдох каждые 2 секунды)
+            let breath = 0.65 + 0.35 * sin(2.0 * .pi * 0.5 * t)
+            // Мягкая пульсация горла (25 Гц)
+            let rumbleLFO = pow(0.5 + 0.5 * sin(2.0 * .pi * 25.0 * t), 2.2)
+            // Низкие бархатные обертоны без резких пиков
+            let tone = sin(2.0 * .pi * 50.0 * t) * 0.55
+                     + sin(2.0 * .pi * 75.0 * t) * 0.30
+                     + sin(2.0 * .pi * 100.0 * t) * 0.15
+            // Лёгкий естественный тембр с сильным сглаживанием
+            let raw = (tone + Float.random(in: -0.08...0.08)) * rumbleLFO * breath
+            lpState += 0.06 * (raw - lpState)
+            data[i] = lpState * 0.75
         }
         
         playerNode.volume = 0.0
@@ -53,13 +54,13 @@ final class CatSoundEngine {
             }
             return
         }
-        currentVolume += (targetVolume - currentVolume) * 0.08
+        currentVolume += (targetVolume - currentVolume) * 0.07
         playerNode.volume = currentVolume
     }
     
     func setPurrIntensity(_ intensity: Float) {
         let clamped = max(0.0, min(1.0, intensity))
-        targetVolume = clamped * 0.65
+        targetVolume = clamped * 0.85
         if targetVolume > 0.01 && !isPlaying {
             if !engine.isRunning { try? engine.start() }
             playerNode.play()
